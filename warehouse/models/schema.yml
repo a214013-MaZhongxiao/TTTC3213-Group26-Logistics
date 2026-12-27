@@ -1,0 +1,89 @@
+version: 2
+sources:
+  - name: silver
+    schema: silver
+    tables:
+      - name: orders
+      - name: order_sellers
+      - name: weather
+      - name: tagged_reviews
+      - name: validation
+
+models:
+  - name: fact_delivery
+    description: One row per Olist order, including orders without a known delivery outcome.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_key
+        data_type: text
+        data_tests: [not_null, unique]
+      - name: purchase_date
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_date')", field: date_key}
+      - name: estimated_date
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_date')", field: date_key}
+      - name: delivered_date
+        data_type: date
+        data_tests:
+          - relationships: {to: "ref('dim_date')", field: date_key}
+      - name: destination_key
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships: {to: "ref('dim_destination')", field: destination_key}
+      - name: delivery_group
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [on_time, late, missing_delivery_date, not_delivered]
+      - name: delay_days
+        data_type: integer
+      - name: seller_count
+        data_type: integer
+      - name: order_score
+        data_type: double precision
+      - name: precipitation_mm
+        data_type: double precision
+      - name: max_temp_c
+        data_type: double precision
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [not_null, unique]
+  - name: dim_destination
+    columns:
+      - name: destination_key
+        data_tests: [not_null, unique]
+  - name: dim_seller
+    columns:
+      - name: seller_key
+        data_tests: [not_null, unique]
+  - name: bridge_order_seller
+    columns:
+      - name: order_key
+        data_tests:
+          - relationships: {to: "ref('fact_delivery')", field: order_key}
+      - name: seller_key
+        data_tests:
+          - relationships: {to: "ref('dim_seller')", field: seller_key}
+  - name: fact_review
+    columns:
+      - name: review_key
+        data_tests: [not_null, unique]
+      - name: order_key
+        data_tests:
+          - relationships: {to: "ref('fact_delivery')", field: order_key}
+      - name: topic
+        data_tests: [not_null]
+  - name: label_check
+    columns:
+      - name: sample_no
+        data_tests: [not_null, unique]

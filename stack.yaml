@@ -1,0 +1,83 @@
+name: g26
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: logistics
+      POSTGRES_PASSWORD: ${DB_ADMIN}
+      READER_PASSWORD: ${READER}
+      ETL_PASSWORD: ${ETL}
+      SCHEDULER_PASSWORD: ${SCHEDULER}
+    volumes: [database:/var/lib/postgresql/data]
+    networks: [inside]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d logistics"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+  bronze:
+    image: chrislusf/seaweedfs:4.59
+    environment:
+      AWS_ACCESS_KEY_ID: group26
+      AWS_SECRET_ACCESS_KEY: ${BRONZE}
+    volumes: [objects:/data]
+    networks: [inside]
+  airflow:
+    image: group26-tools:1
+    build: ./ops
+    user: "${RUN_UID}:0"
+    environment:
+      USER: airflow
+      LOGNAME: airflow
+      HOME: /home/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /project/dags
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "15"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://g26_air:${SCHEDULER}@db/orchestration
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${WEBKEY}
+      BRONZE_SESSION: ${BRONZE}
+      PGPASSWORD: ${ETL}
+      REPORT_PASS: ${READER}
+      PGHOST: db
+      PGUSER: g26_load
+      PGDATABASE: logistics
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      DBT_LOG_PATH: /project/data/dbt_logs
+      DBT_TARGET_PATH: /project/data/dbt_target
+    volumes:
+      - .:/project:ro
+      - ./data:/project/data
+      - ./ops/webserver_config.py:/opt/airflow/webserver_config.py:ro
+      - ./data/logs:/opt/airflow/logs
+    networks: [inside,default]
+    entrypoint: ["/bin/bash","/project/ops/air.sh"]
+    ports: ["127.0.0.1:8080:8080"]
+  dashboard:
+    image: group26-tools:1
+    user: "${RUN_UID}:0"
+    environment:
+      PGHOST: db
+      PGUSER: g26_read
+      PGPASSWORD: ${READER}
+      PGDATABASE: logistics
+      PYTHONDONTWRITEBYTECODE: "1"
+    networks: [inside,default]
+    volumes: ["./web:/site:ro"]
+    working_dir: /site
+    entrypoint: ["/opt/airflow/tools/bin/gunicorn","-b","0.0.0.0:8501","--workers","1","--threads","3","app:app"]
+    ports: ["127.0.0.1:8501:8501"]
+volumes:
+  database:
+  objects:
+networks:
+  inside:
+    internal: true

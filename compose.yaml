@@ -1,0 +1,31 @@
+services:
+  bronze:
+    image: chrislusf/seaweedfs:4.59
+    environment:
+      AWS_ACCESS_KEY_ID: group26
+      AWS_SECRET_ACCESS_KEY: ${BRONZE_SESSION:?Use bash collect.sh}
+    volumes:
+      - raw_objects:/data
+    networks: [storage]
+
+  collect:
+    build: .
+    user: "${RUN_UID:-1000}:${RUN_GID:-1000}"
+    working_dir: /project
+    volumes:
+      - .:/project:ro
+      - ./data:/project/data
+    environment:
+      BRONZE_SESSION: ${BRONZE_SESSION:?Use bash collect.sh}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    networks: [storage, default]
+    depends_on: [bronze]
+    command: ["python", "run.py", "--weather", "--s3"]
+
+volumes:
+  raw_objects:
+
+networks:
+  storage:
+    internal: true

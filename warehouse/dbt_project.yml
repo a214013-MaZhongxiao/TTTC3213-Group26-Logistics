@@ -1,0 +1,7 @@
+name: logistics
+version: '1.0.0'
+config-version: 2
+profile: logistics
+models:
+  logistics:
+    +materialized: table

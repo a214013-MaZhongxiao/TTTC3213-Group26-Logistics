@@ -1,0 +1,12 @@
+logistics:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: db
+      port: 5432
+      user: g26_load
+      password: "{{ env_var('PGPASSWORD') }}"
+      dbname: logistics
+      schema: gold
+      threads: 2
